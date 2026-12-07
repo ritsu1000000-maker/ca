@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CA作成ツール</title>
+<style>
+:root{
+  --bg:#0f1218;--bg2:#141821;--card:#181d27;--card2:#1e2430;--fg:#e9ecf3;--mute:#98a1b3;--faint:#6b7486;
+  --line:#2a3140;--line2:#353d4f;--accent:#5b8cff;--accent2:#7aa2ff;--accent-fg:#0b1020;--accent-soft:rgba(91,140,255,.14);
+  --warn:#f3a45f;--ok:#5fd39b;--radius:12px;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.25)}
+@media(prefers-color-scheme:light){:root{
+  --bg:#f3f5f9;--bg2:#eef1f6;--card:#fff;--card2:#f7f8fb;--fg:#1b2130;--mute:#5d6678;--faint:#8a93a5;
+  --line:#e1e5ec;--line2:#d3d8e2;--accent:#3366e6;--accent2:#2952c8;--accent-fg:#fff;--accent-soft:rgba(51,102,230,.10);
+  --warn:#b55a0b;--ok:#0f7a4b;--shadow:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.06)}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark light}
+body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,var(--accent-soft),transparent 60%),var(--bg);color:var(--fg);
+  font:14px/1.6 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;min-height:100vh}
+body.m-hires .only-normal,body.m-normal .only-hires{display:none!important}
+
+/* ---- ヘッダー ---- */
+.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
+.top .in{max-width:1280px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#b46cff);display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;letter-spacing:-.02em}
+.top h1{margin:0;font-size:16px;font-weight:700}
+.top .sub{color:var(--mute);font-size:12px}
+.steps{margin-left:16px;display:flex;gap:6px;color:var(--faint);font-size:12px}
+.steps span{display:flex;align-items:center;gap:6px}
+.steps b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line2);font-size:11px;color:var(--mute)}
+.steps i{width:14px;height:1px;background:var(--line2)}
+@media(max-width:760px){.steps{display:none}}
+
+/* ---- レイアウト ---- */
+main{max-width:1280px;margin:0 auto;padding:20px;display:grid;gap:20px;grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:16px;align-content:start}
+.side{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:auto;padding-bottom:4px;scrollbar-width:thin}
+@media(max-width:900px){.side{position:static;max-height:none;overflow:visible}}
+
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:grid;gap:14px;box-shadow:var(--shadow)}
+.hd{display:flex;align-items:center;gap:10px;margin:0}
+.hd .n{width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent2);display:grid;place-items:center;font-size:12px;font-weight:700}
+h2{margin:0;font-size:14px;font-weight:700}
+.hd .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* ---- 入力 ---- */
+label{display:grid;gap:5px;font-size:12px;color:var(--mute)}
+label>input,label>select{color:var(--fg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=number],input[type=text],select{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:0 10px;height:36px;width:100%;font-size:13px;transition:border-color .15s}
+input[type=number]:hover,input[type=text]:hover,select:hover{border-color:var(--line2)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--fg);font-size:13px;line-height:1.5}
+button{background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:0 14px;height:36px;cursor:pointer;font-size:13px;transition:background .15s,border-color .15s,transform .05s}
+button:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--card2) 85%,var(--accent))}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+button.primary:hover:not(:disabled){background:var(--accent2);border-color:var(--accent2)}
+button.danger{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,#drop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---- 種類のタブ(セグメント) ---- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg2);border:1px solid var(--line);border-radius:10px}
+.tabs button{height:auto;padding:9px 10px;text-align:left;display:grid;gap:1px;background:transparent;border:1px solid transparent;border-radius:7px;font-weight:700;font-size:13px}
+.tabs button small{color:var(--mute);font-size:11px;font-weight:400}
+.tabs button[aria-selected="true"]{background:var(--card);border-color:var(--line2);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.tabs button[aria-selected="true"]::before{content:"";display:block;width:18px;height:3px;border-radius:2px;background:var(--accent);margin-bottom:5px}
+.tabs button[aria-selected="false"]::before{content:"";display:block;width:18px;height:3px;margin-bottom:5px}
+
+details.adv{border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+details.adv>summary{cursor:pointer;padding:10px 12px;font-size:13px;color:var(--mute);list-style:none;display:flex;align-items:center;gap:8px;border-radius:10px}
+details.adv>summary::-webkit-details-marker{display:none}
+details.adv>summary::before{content:"";width:6px;height:6px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(-45deg);transition:transform .15s}
+details.adv[open]>summary::before{transform:rotate(45deg)}
+details.adv[open]>summary{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}
+details.adv .body{display:grid;gap:12px;padding:12px}
+
+/* ---- 生成ボタン ---- */
+.gen{position:sticky;bottom:0;z-index:5;gap:8px;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(8px)}
+#genBtn{font-size:15px;height:46px;width:100%;border-radius:10px;letter-spacing:.04em}
+#genBtn.pulse{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+@media(prefers-reduced-motion:reduce){#genBtn.pulse{animation:none}}
+#genState:empty,#mInfo:empty{display:none}
+#mInfo{color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px}
+
+/* ---- 画像 ---- */
+#drop{border:1.5px dashed var(--line2);border-radius:10px;padding:22px 12px;text-align:center;color:var(--mute);cursor:pointer;background:var(--bg2);transition:border-color .15s,background .15s;display:grid;gap:4px;place-items:center}
+#drop:hover,#drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--fg)}
+#drop .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line2);font-size:18px;color:var(--accent2)}
+#drop img{max-width:100%;max-height:110px;display:block;margin:0 auto 4px;border-radius:6px}
+#cropCv{border:1px solid var(--line)}
+#drop.has{padding:10px 12px;grid-auto-flow:column;justify-content:start;gap:10px;text-align:left}
+#drop.has .ic{width:26px;height:26px;font-size:14px}
+#drop.has img{display:none}
+#drop.has #dropText::after{content:"(クリックで別の画像)";color:var(--faint);font-size:11px;margin-left:6px}
+
+/* ---- プレビュー ---- */
+.pv-tools{display:flex;gap:10px;flex-wrap:wrap}
+.pv-tools label{display:flex;align-items:center;gap:8px}
+.pv-tools select{height:32px;width:auto}
+#pvbox{border-radius:10px;overflow:hidden;background:#3A3F47;border:1px solid var(--line);aspect-ratio:16/9;display:grid}
+#pvbox canvas,#pvbox img{width:100%;height:100%;display:block;object-fit:contain}
+#preview{image-rendering:pixelated}
+.empty{color:#aeb6c6;display:grid;place-items:center;text-align:center;padding:20px;font-size:13px}
+#pvInfo:empty,#err:empty{display:none}
+#err{color:var(--warn);margin:0}
+
+/* ---- 書き出し・貼り付け ---- */
+.export{display:grid;gap:12px}
+.export .acts{display:flex;gap:8px;flex-wrap:wrap}
+.export pre{margin:0;max-height:160px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;font:11px/1.45 var(--mono);color:var(--mute);white-space:pre-wrap;word-break:break-all}
+.lines{display:grid;gap:4px;max-height:440px;overflow:auto;padding-right:2px}
+.line{display:grid;grid-template-columns:52px 150px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-radius:8px}
+.line:hover{background:var(--bg2)}
+.line .no{color:var(--faint);font-variant-numeric:tabular-nums;font-size:11px}
+.line .note{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line .txt{font:11px/1.2 var(--mono);white-space:pre;overflow:hidden;text-overflow:ellipsis;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--mute)}
+.line.done{opacity:.5}
+.line button{height:28px;padding:0 10px;font-size:12px}
+.line select{height:28px;font-size:12px;padding:0 6px}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.cmd input{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:0 10px;height:36px;font-family:var(--mono);font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-variant-numeric:tabular-nums}
+.note{color:var(--mute);font-size:12px;margin:0;line-height:1.55}
+.warn{color:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent2);font-size:11px;font-weight:600}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="logo" aria-hidden="true">CA</div>
+  <div><h1>CA作成ツール</h1><div class="sub">画像からニコニコ動画のコメントアートを作る</div></div>
+  <a href="/editor" style="margin-left:auto;color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap">✎ CAエディター</a>
+  <div class="steps" aria-hidden="true"><span><b>1</b>画像</span><i></i><span><b>2</b>設定</span><i></i><span><b>3</b>生成</span><i></i><span><b>4</b>書き出し</span></div>
+</div></header>
+<main>
+
+<div class="col side">
+<section>
+  <div class="hd"><span class="n">1</span><h2>画像</h2></div>
+  <div id="drop" tabindex="0" role="button" aria-label="画像を選ぶ">
+    <span class="ic" aria-hidden="true">＋</span>
+    <span id="dropText">クリック・ドラッグ・Ctrl+V で画像を指定</span>
+  </div>
+  <input id="file" type="file" accept="image/*" hidden>
+  <div id="cropBox" style="display:none;gap:8px">
+    <p class="note">切り抜き(任意): ドラッグで囲むと、その範囲だけを大きく描きます。顔〜胸あたりを囲むと目や口がはっきり出ます。</p>
+    <canvas id="cropCv" aria-label="切り抜く範囲を選ぶ" style="width:100%;border-radius:8px;cursor:crosshair;touch-action:none"></canvas>
+    <div class="bar"><button id="cropReset" type="button">全体に戻す</button><span id="cropInfo" class="note"></span></div>
+  </div>
+</section>
+
+<section>
+  <div class="hd"><span class="n">2</span><h2>設定</h2></div>
+  <div class="tabs" role="tablist" aria-label="CAの種類">
+    <button type="button" role="tab" id="tabHires" aria-selected="true">高精細CA<small>投稿者コメント・いちばん細かい</small></button>
+    <button type="button" role="tab" id="tabNormal" aria-selected="false">通常CA<small>色を重ねる・1コメ1024文字(投稿者コメント)</small></button>
+  </div>
+  <label class="only-normal">方式<select id="engine">
+    <option value="multi" selected>高さ固定の多重重ね(色を層ごとに重ねる)</option>
+    <option value="line">1行=1コメント(通常・二重まで)</option></select></label>
+
+  <div id="multiBox" hidden style="display:grid;gap:12px">
+    <div class="row">
+      <label>サイズ<select id="mSize"><option value="medium">medium(13行)</option><option value="big">big(8行)</option><option value="small">small(21行)</option></select></label>
+      <label>色の数<input id="mColors" type="number" min="1" max="10" value="8"></label>
+      <label>位置<select id="mPos"><option>ue</option><option>shita</option><option>naka</option></select></label>
+      <label>フォント<select id="mFont"><option value="gothic">gothic</option><option value="mincho">mincho(ニコニコ本体でずれます)</option><option value="">指定なし</option></select></label>
+    </div>
+    <label>コメント数の上限(1画面に同時に出せるのは40件まで。超えると古いものから消えます。0で制限なし)<input id="mMax" type="number" min="0" max="2000" value="40"></label>
+    <label>背景<select id="mBgMode"><option value="auto" selected>なし: 主役だけ描く(空・宇宙・ぼやけた光などは自動で外す)</option><option value="none">あり: 背景も含めて画像全体を描く</option><option value="edge">白い縁だけ外す(白い背景のイラスト向け)</option><option value="all">白い所はすべて外す</option></select></label>
+    <div class="row only-hires">
+      <label>コメント数を減らす<select id="mThrift"><option value="0">減らさない(いちばん正確)</option><option value="0.5">少し</option><option value="1" selected>ふつう(おすすめ)</option><option value="2">多め(細部が少し崩れる)</option><option value="4">かなり(色が粗くなる)</option></select></label>
+      <label>貼り方<select id="mOut"><option value="direct" selected>投稿者コメントにそのまま</option><option value="replace">@置換(ニコスクリプト)</option></select></label>
+    </div>
+    <label id="keyBox" class="only-hires">呼び出しの言葉の頭(@置換)<input id="mKey" type="text" maxlength="3" value="CA"></label>
+    <p class="note only-hires" id="replaceNote">@置換: 投稿者コメントに置換の文を書き、あとで「CA01」などとコメントすると、そのコメントがCAに置き換わって表示されます。</p>
+    <details class="adv"><summary>詳細設定</summary><div class="body">
+      <label id="hiresBox" class="only-hires">1行の文字数(132まで。これより多いと絵の上下の位置がずれます) <span id="hiresInfo" class="note"></span><input id="mHiresW" type="number" min="40" max="132" value="132"></label>
+      <div class="row">
+        <label>背景と見なす明るさ<input id="mBg" type="number" min="100" max="255" value="240"></label>
+        <label>コメントの不透明度<input id="mAlpha" type="number" min="0.4" max="1" step="0.05" value="1"></label>
+        <label id="limitBox" class="only-normal">1コメントの最大文字数<input id="mLimit" type="number" min="20" max="1024" value="1024"></label>
+        <label class="only-normal">エンジン<select id="mEngine"><option value="hires" selected>高精細CA</option><option value="fit">通常CA(色重ね+線文字)</option><option value="legacy">従来</option></select></label>
+      </div>
+      <div class="row only-normal" id="rowsBox">
+        <label>使う行数<input id="mRows" type="number" min="1" max="21" value="13"></label>
+        <div class="bar" style="align-self:end"><button id="mAnalyze" type="button">参照CAから行数を解析</button><input id="mAnalyzeFile" type="file" accept="image/*" hidden></div>
+        <span id="mAnalyzeInfo" class="note" style="grid-column:1/-1"></span>
+      </div>
+      <div class="row only-normal">
+        <label>縁取りの強さ<input id="mEdge" type="number" min="0" max="1.5" step="0.1" value="1"></label>
+        <label>輪郭の層の数<input id="mLines" type="number" min="1" max="4" value="1"></label>
+        <label>線のコメント数<input id="mFree" type="number" min="0" max="40" value="24"></label>
+        <label>細部のコメント数<input id="mDetail" type="number" min="0" max="60" value="16"></label>
+      </div>
+      <label class="check"><input id="mPrem" type="checkbox"> プレミアム会員(white2 などの色とカラーコードを使う。プレミアムでないと色が出ないので、会員でなければ外したまま)</label>
+      <label class="check" id="customLbl"><input id="mCustom" type="checkbox" checked> カラーコード(#RRGGBB)で画像の色をそのまま使う</label>
+      <label class="check only-normal"><input id="mStrokes" type="checkbox" checked> 線文字(／＼ノ 等)で輪郭を描く</label>
+      <label class="check only-normal" id="fullBox"><input id="mFull" type="checkbox" checked> full(横幅を16:9で使う)</label>
+    </div></details>
+  </div>
+
+  <div id="normalBox" style="display:grid;gap:12px">
+  <div class="row">
+    <label>位置<select id="position"><option value="ue">ue(上)</option><option value="shita">shita(下)</option></select></label>
+    <label>サイズ<select id="size"><option value="big">big</option><option value="medium">medium</option><option value="small">small</option></select></label>
+    <label>色<select id="color"></select></label>
+    <label>フォント<select id="font"><option value="gothic">gothic</option><option value="mincho">mincho(ニコニコ本体でずれます)</option><option value="">指定なし</option></select></label>
+  </div>
+  <label>行ごとの色<select id="colorMode">
+    <option value="auto" selected>画像の色から自動</option>
+    <option value="single">すべて同じ色</option>
+    <option value="rainbow">虹色(上から下へ)</option>
+    <option value="manual">手動(一覧で行ごとに選ぶ)</option>
+    <option value="layers">画像の色で二重(ue + shita)</option></select></label>
+  <label>行数(1行=1コメント)<input id="rows" type="number" min="4" max="40" value="40"></label>
+  <label class="check"><input id="premium" type="checkbox"> プレミアム会員(white2 などの色も使う)</label>
+  <details class="adv"><summary>詳細設定</summary><div class="body">
+    <label>しきい値(これより暗い所を「黒」と見なす) <b id="thv">128</b><input id="th" type="range" min="1" max="255" value="128"></label>
+    <div class="row">
+      <label>モード<select id="mode"><option value="color" selected>カラー絵</option><option value="line">線画(白地に黒線)</option><option value="photo">写真(輪郭を抽出)</option></select></label>
+      <label class="check" style="align-self:end"><input id="invert" type="checkbox"> 白黒を反転</label>
+    </div>
+    <label>プレビューの背景<select id="bg"><option value="dark">暗(動画の背景を想定)</option><option value="light">明</option></select></label>
+    <div id="layerBox" hidden style="display:grid;gap:10px">
+      <div class="row">
+        <label>上レイヤーの色(ue)<select id="colorA"><option value="">自動(最多の色)</option></select></label>
+        <label>下レイヤーの色(shita)<select id="colorB"><option value="">自動(2番目の色)</option></select></label>
+        <label>画面の高さ(px)<input id="screenH" type="number" min="100" max="2000" value="385"></label>
+        <label>1行の高さ(px)<input id="rowH" type="number" min="5" max="200" value="23"></label>
+      </div>
+      <label>足場に使う高さ(px・カンマ区切り)<input id="scaf" type="text" value="50,34,23"></label>
+      <div class="bar"><button id="fitRows" type="button">行数を画面の高さに収める</button><span id="layerInfo" class="note"></span></div>
+    </div>
+  </div></details>
+  </div>
+</section>
+
+<section class="gen" aria-live="polite">
+  <button id="genBtn" type="button" class="primary" disabled>生成する</button>
+  <p id="genState" class="note">まず画像を指定してください。</p>
+  <p id="mInfo" class="note"></p>
+</section>
+</div>
+
+<div class="col">
+<section>
+  <div class="hd"><span class="n">3</span><h2>プレビュー</h2>
+    <div class="sp pv-tools">
+      <label>表示<select id="pvMode"><option value="nico" selected>ニコニコでの見え方</option><option value="model">計算モデル</option></select></label>
+      <label>背景<select id="pvBg"><option value="#3A3F47">暗い灰色</option><option value="#000000">黒</option><option value="#FFFFFF">白</option></select></label>
+    </div></div>
+  <div id="pvbox"><div class="empty">画像を指定して「生成する」を押すと、ここにCAが表示されます。</div></div>
+  <p id="pvInfo" class="note"></p>
+  <p id="err"></p>
+</section>
+
+<section class="export" id="exportBox">
+  <div class="hd"><span class="n">4</span><h2>コメントを書き出す(JSON)</h2><span class="sp"><span id="exportCount" class="pill">未生成</span></span></div>
+  <div class="row">
+    <label>表示を始める時刻(秒)<input id="exStart" type="number" min="0" step="0.1" value="0"></label>
+    <label>表示する長さ(秒・空なら既定)<input id="exLong" type="number" min="1" max="3600" step="1" placeholder="既定"></label>
+  </div>
+  <div class="acts">
+    <button id="exSave" type="button" class="primary" disabled>JSONを保存</button>
+    <button id="exCopy" type="button" disabled>JSONをコピー</button>
+    <span id="exState" class="note"></span>
+  </div>
+  <pre id="exPeek" aria-label="JSONの先頭">生成すると、ここにJSONの先頭が表示されます。</pre>
+  <p class="note">形式(投稿者コメント編集画面の読み込み形式): <code>[{"time": "00:00.00", "command": "shita #RRGGBB medium gothic ender full", "comment": 本文}]</code>。高精細CAで@置換のときは置換の文だけが入ります(呼び出しのコメントは下の一覧から一般コメントとして貼ります)。通常CAでは、下の一覧と同じコメント(足場の空白コメントも含む)が同じ順で入ります。</p>
+</section>
+
+<section>
+  <div class="hd"><span class="n">5</span><h2>1件ずつ貼る</h2></div>
+  <div class="cmd">
+    <input id="command" aria-label="次の行のコマンド" placeholder="次の行のコマンド" readonly>
+    <button id="copyCmd">コマンドをコピー</button>
+  </div>
+  <div class="bar">
+    <button id="copyNext" class="primary" disabled>次の行をコピー</button>
+    <span id="nextInfo" class="status note">未生成</span>
+    <button id="resetNext" disabled>最初から</button>
+  </div>
+  <div id="lines" class="lines"></div>
+  <p class="note">コマンド欄にコマンドを、コメント欄に本文を1件ずつ貼って投稿します(投稿間隔は5秒以上)。番号どおりに貼ってください。</p>
+</section>
+
+<details class="adv only-normal" style="background:var(--card)"><summary>自動貼り付け(Pythonがキー操作でコメント欄へ貼り付け)</summary><div class="body">
+  <div class="row">
+    <label>開始までの秒数<input id="countdown" type="number" min="3" max="60" value="10"></label>
+    <label>投稿間隔(秒・5以上)<input id="interval" type="number" min="5" max="60" step="0.5" value="6"></label>
+  </div>
+  <label class="check"><input id="sendCommand" type="checkbox" checked> コマンドも自動入力する(色などが変わる行の前に Shift+Tab でコマンド欄へ移動)</label>
+  <div class="bar">
+    <button id="autoStart" class="primary" disabled>自動貼り付けを開始</button>
+    <button id="autoStop" class="danger">停止</button>
+    <span id="astatus" class="status note">待機中</span>
+  </div>
+  <p class="note">動画をCAを入れたい位置で一時停止 → 開始を押す → 秒数以内にコメント入力欄をクリック(IMEは半角に)。実行中はキーボードに触れないでください。マウスを画面の隅へ動かすと緊急停止します。<br>
+  <span class="warn">本番の前に、必ず非公開のテスト用動画で表示を確認してください。</span></p>
+</div></details>
+</div>
+</main>
+
+<script>
+// ---------------- ニコニコ動画(HTML5プレイヤー)の描画を再現するプレビュー ----------------
+// 数値は niconicomments(ニコニコのHTML5プレイヤーを再現するOSS)の既定値に合わせている。
+// 文字はこのブラウザの実フォント(Windows なら 游明朝 / 游ゴシック / MS Pゴシック)で描くので、
+// 字形・文字幅・行の高さ・縁取り・中央揃え・横幅オーバー時の縮小まで実際の見え方に近い。
+const NICO={W:1920,H:1080,S:1920/683,stageW:512,stageFullW:683,stageH:384,lineW:2.8,strokeA:0.4,
+  fontSize:{big:39,medium:27,small:18},resized:{big:19.5,medium:14,small:10},
+  cnt:{def:{big:8.4,medium:13.1,small:21},res:{big:16,medium:25.4,small:38},dbl:{big:7.8,medium:11.3,small:16.6}},
+  lineBreak:{big:3,medium:5,small:7},
+  fonts:{defont:{f:'Arial, "ＭＳ Ｐゴシック", "MS PGothic", MSPGothic, MS-PGothic',w:600,o:0.01},
+    gothic:{f:'"游ゴシック体", "游ゴシック", "Yu Gothic", YuGothic, yugothic, YuGo-Medium, SimSun, Arial',w:400,o:-0.04},
+    mincho:{f:'"游明朝体", "游明朝", "Yu Mincho", YuMincho, yumincho, YuMin-Medium, SimSun, Arial',w:400,o:-0.01}},
+  colors:{white:"#FFFFFF",red:"#FF0000",pink:"#FF8080",orange:"#FFC000",yellow:"#FFFF00",green:"#00FF00",cyan:"#00FFFF",
+    blue:"#0000FF",purple:"#C000FF",black:"#000000",white2:"#CCCC99",niconicowhite:"#CCCC99",red2:"#CC0033",truered:"#CC0033",
+    pink2:"#FF33CC",orange2:"#FF6600",passionorange:"#FF6600",yellow2:"#999900",madyellow:"#999900",green2:"#00CC66",
+    elementalgreen:"#00CC66",cyan2:"#00CCCC",blue2:"#3399FF",marinblue:"#3399FF",purple2:"#6633CC",nobleviolet:"#6633CC",black2:"#666666"}};
+const nicoCharSize=s=>NICO.stageH/NICO.cnt.dbl[s];
+const nicoLineH=(s,res)=>res?(NICO.stageH-nicoCharSize(s)*(NICO.cnt.def[s]/NICO.cnt.res[s]))/(NICO.cnt.res[s]-1)
+  :(NICO.stageH-nicoCharSize(s))/(NICO.cnt.def[s]-1);
+function nicoParse(command){
+  const c={loc:"naka",size:"medium",font:"defont",color:"#FFFFFF",ender:false,full:false};
+  for(const t of String(command||"").toLowerCase().split(/\s+/).filter(Boolean)){
+    if(["ue","shita","naka"].includes(t))c.loc=t;
+    else if(["big","medium","small"].includes(t))c.size=t;
+    else if(["gothic","mincho","defont"].includes(t))c.font=t;
+    else if(t==="ender")c.ender=true;
+    else if(t==="full")c.full=true;
+    else if(NICO.colors[t])c.color=NICO.colors[t];
+    else if(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(t))c.color=t.toUpperCase();   // カラーコード(プレミアム)
+  }
+  return c;
+}
+function nicoLayout(ctx,text,command){
+  const c=nicoParse(command),lines=String(text).split("\n"),n=lines.length,F=NICO.fonts[c.font];
+  let fs=NICO.fontSize[c.size],ch=nicoCharSize(c.size),lh=nicoLineH(c.size,false),resizedY=false,resizedX=false;
+  if(!c.ender&&n>=NICO.lineBreak[c.size]){              // 改行リサイズ(ender で無効)
+    const lh2=nicoLineH(c.size,true);ch=ch*lh2/lh;lh=lh2;fs=NICO.resized[c.size];resizedY=true}
+  const measure=size=>{ctx.font=`${F.w} ${size}px ${F.f}`;return Math.max(0,...lines.map(l=>Math.ceil(ctx.measureText(l).width)))};
+  let width=measure(fs);
+  const limit=c.full?NICO.stageFullW:NICO.stageW;
+  if(c.loc!=="naka"&&width>limit){                      // 横幅オーバー: 文字を縮めて収める
+    let lo=1e-6,hi=ch;
+    for(let k=0;k<20;k++){const m=ch>=1?Math.floor((lo+hi)/2*1000)/1000:(lo+hi)/2;
+      if(measure(fs*m/ch)<=limit)lo=m;else hi=m}
+    const r=lo/ch;fs*=r;lh*=r;ch=lo;width=measure(fs);resizedX=true}
+  return{c,lines,F,fs,ch,lh,width,height:lh*(n-1)+ch,resizedX,resizedY};
+}
+function nicoPosY(L,used){                               // ue は上から、shita は下から、重ならない位置へ
+  const H=NICO.H,h=L.height*NICO.S,list=used[L.c.loc]||(used[L.c.loc]=[]);
+  if(L.c.loc==="naka"){const y=h>H?(h-H)/-2:(H-h)/2;return{y,over:false}}
+  let y=L.c.loc==="ue"?0:H-h,moved=true,over=false;
+  while(moved){moved=false;
+    for(const it of list)if(y<it.y+it.h&&it.y<y+h){y=L.c.loc==="ue"?it.y+it.h:it.y-h;moved=true}
+    if(y+h>H||y<0){y=h>H?0:Math.floor(Math.random()*(H-h));over=h<=H;break}}
+  list.push({y,h});return{y,over};
+}
+// 文字の形を「このブラウザの実フォント」で採寸してサーバーへ送る(エンジンの照合に使う)。
+// 1マス = 文字の大きさ x 行の高さ を 16x16 に分け、各ドットが塗られる割合(0..1)を測る。
+const GLYPH_CHARS="█▁▂▃▅▆▇▏▎▍▌▋▊▉◢◣◤◥／＼｜―ー￣＿─│┌┐└┘├┤┬┴┼╱╲ノヽ丿乀、〃′″´｀¨˜‐";
+function captureGlyphs(font,size){
+  const F=NICO.fonts[font],fs=NICO.fontSize[size],ch=nicoCharSize(size),lh=nicoLineH(size,false),K=8,GS=16;
+  const cv=document.createElement("canvas");cv.width=Math.round(fs*K);cv.height=Math.round(lh*K);
+  const ctx=cv.getContext("2d",{willReadFrequently:true}),out={};
+  ctx.font=`${F.w} ${fs}px ${F.f}`;
+  for(const c of GLYPH_CHARS){
+    if(Math.abs(ctx.measureText(c).width-fs)>0.5)continue;          // 全角1文字の幅でない文字は使わない
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.setTransform(K,0,0,K,0,0);ctx.font=`${F.w} ${fs}px ${F.f}`;ctx.textBaseline="alphabetic";ctx.fillStyle="#fff";
+    ctx.fillText(c,0,lh+(ch-lh)/2+lh*-0.16+F.o);
+    const d=ctx.getImageData(0,0,cv.width,cv.height).data,m=new Array(GS*GS).fill(0),n=new Array(GS*GS).fill(0);
+    for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
+      const k=Math.min(GS-1,Math.floor(y*GS/cv.height))*GS+Math.min(GS-1,Math.floor(x*GS/cv.width));
+      m[k]+=d[(y*cv.width+x)*4];n[k]++}
+    out[c]=m.map((v,k)=>Math.round(v/n[k]/255*1000)/1000);
+  }
+  return out;
+}
+// 自由配置の線文字(トレースAA方式)。幅の違う文字を組み合わせて、線を1マスより細かい位置に置く。
+// 幅も形も実フォントで測る。横は 1px を 2 目盛り、縦は1行を16ドットに分ける。
+const FREE_CHARS="█▀▄▌▐■▪▬▁▂▃▅▆▇▏▎▍▋▊▉◢◣◤◥●／＼｜―ー￣＿ノヽ丿乀〃′´｀トリ亅了フレ乙くへ人入八ハイ∠「」┐┘└┌─│〈〉（）⌒～ｌ"+
+  "ﾉｰﾄﾘｲｿﾝｼﾚｸﾍｨﾞﾟ｢｣､･"+"/\\|_-~^'`,.:;!()[]{}<>=\"17lijrLJVvy";
+function captureFree(font,size){
+  const F=NICO.fonts[font],fs=NICO.fontSize[size],ch=nicoCharSize(size),lh=nicoLineH(size,false),U=2,K=4,pad=4;
+  const cv=document.createElement("canvas"),ctx=cv.getContext("2d",{willReadFrequently:true}),out={};
+  for(const c of FREE_CHARS){
+    ctx.setTransform(1,0,0,1,0,0);ctx.font=`${F.w} ${fs}px ${F.f}`;
+    const w=ctx.measureText(c).width;if(!(w>0.5))continue;
+    const mw=Math.ceil((w+2*pad)*U);cv.width=mw*K;cv.height=16*K;
+    ctx.fillStyle="#000";ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.setTransform(U*K,0,0,16*K/lh,0,0);ctx.font=`${F.w} ${fs}px ${F.f}`;ctx.textBaseline="alphabetic";ctx.fillStyle="#fff";
+    ctx.fillText(c,pad,lh+(ch-lh)/2+lh*-0.16+F.o);
+    const d=ctx.getImageData(0,0,cv.width,cv.height).data,m=new Array(16*mw).fill(0);
+    for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)m[Math.floor(y/K)*mw+Math.floor(x/K)]+=d[(y*cv.width+x)*4];
+    out[c]={w:Math.round(w*1000)/1000,pad,mw,m:m.map(v=>Math.round(v/(K*K)/255*1000)/1000)};
+  }
+  ctx.setTransform(1,0,0,1,0,0);ctx.font=`${F.w} ${fs}px ${F.f}`;
+  out[" "]={w:ctx.measureText(" ").width,pad:0,mw:0,m:[]};    // 隙間用(何も描かない)
+  out["　"]={w:ctx.measureText("　").width,pad:0,mw:0,m:[]};
+  return out;
+}
+async function sendGlyphs(){
+  try{
+    await document.fonts.ready;
+    const data={};
+    const free={};
+    for(const f of Object.keys(NICO.fonts)){data[f]={};free[f]={};
+      for(const z of ["big","medium","small"]){data[f][z]=captureGlyphs(f,z);free[f][z]=captureFree(f,z)}}
+    await fetch("/api/glyphs",{method:"POST",body:JSON.stringify({ua:navigator.userAgent,data,free})});
+  }catch(e){console.warn("glyph capture failed",e)}
+}
+function drawNico(canvas,items,bg){
+  const ctx=canvas.getContext("2d"),S=NICO.S;
+  canvas.width=NICO.W;canvas.height=NICO.H;
+  ctx.fillStyle=bg;ctx.fillRect(0,0,NICO.W,NICO.H);
+  const used={},stat={n:0,resizedX:0,resizedY:0,random:0};
+  for(const it of items){
+    if(!it.line||!it.line.replace(/[\s　 ]/g,""))continue;   // 空白だけ(足場)は見えない
+    const L=nicoLayout(ctx,it.line,it.command),P=nicoPosY(L,used);
+    const x=(NICO.W-L.width*S)/2;
+    stat.n++;if(L.resizedX)stat.resizedX++;if(L.resizedY)stat.resizedY++;if(P.over)stat.random++;
+    ctx.save();ctx.translate(x,P.y);ctx.scale(S,S);
+    ctx.font=`${L.F.w} ${L.fs}px ${L.F.f}`;ctx.textBaseline="alphabetic";ctx.textAlign="start";ctx.lineJoin="round";
+    ctx.lineWidth=NICO.lineW;
+    ctx.strokeStyle=L.c.color==="#000000"?`rgba(255,255,255,${NICO.strokeA})`:`rgba(0,0,0,${NICO.strokeA})`;
+    ctx.fillStyle=L.c.color;
+    const off=(L.ch-L.lh)/2+L.lh*-0.16+L.F.o;
+    L.lines.forEach((line,i)=>{const y=L.lh*(i+1)+off;ctx.strokeText(line,0,y);ctx.fillText(line,0,y)});
+    ctx.restore();
+  }
+  return stat;
+}
+
+const $=id=>document.getElementById(id);
+const COLORS=["white","red","pink","orange","yellow","green","cyan","blue","purple","black"];
+const RAINBOW=["red","orange","yellow","green","cyan","blue","purple"];
+const SIZE_H={big:50,medium:34,small:23}, H_SIZE={50:"big",34:"medium",23:"small"};
+const BLANK="　 ";
+// 選べる色: プレミアム会員なら通常の10色に white2 などの10色を足す
+const colorList=()=>$("premium").checked?[...COLORS,...COLORS.map(c=>c+"2")]:COLORS;
+function fillColorSelects(){
+  const opt=c=>`<option>${c}</option>`;
+  for(const [id,head] of [["color",""],["colorA",'<option value="">自動(最多の色)</option>'],["colorB",'<option value="">自動(2番目の色)</option>']]){
+    const v=$(id).value;$(id).innerHTML=head+colorList().map(opt).join("");
+    if([...$(id).options].some(o=>o.value===v))$(id).value=v}
+}
+fillColorSelects();
+$("rowH").value=SIZE_H[$("size").value];
+let imgBlob=null, lines=[], colors=[], autoColors=[], layers=null, cursor=0, timer=null, plan=[], multi=null;
+const isMulti=()=>$("engine").value==="multi";
+
+const isLayer=()=>$("colorMode").value==="layers";
+function opts(){return{threshold:+$("th").value,mode:$("mode").value,invert:$("invert").checked,rows:+$("rows").value,
+  position:$("position").value,color:$("color").value,premium:$("premium").checked,size:$("size").value,font:$("font").value,
+  colorA:$("colorA").value,colorB:$("colorB").value}}
+const cmd=(pos,color,size)=>{const o=opts();return [pos,color,size,o.font].filter(Boolean).join(" ")};   // プレミアム色は色名に 2 が付いている
+function applyColorMode(){
+  const m=$("colorMode").value, n=lines.length;
+  if(m==="single")colors=lines.map(()=>$("color").value);
+  else if(m==="auto")colors=lines.map((_,i)=>autoColors[i]||$("color").value);
+  else if(m==="rainbow")colors=lines.map((_,i)=>RAINBOW[Math.min(RAINBOW.length-1,Math.floor(i*RAINBOW.length/n))]);
+  else if(m==="manual")colors=lines.map((_,i)=>colors[i]||$("color").value);
+}
+/* 足場: 合計が target px になる(または直前まで近づく)最少個数のコメントの組み合わせ */
+function solveScaffold(target,heights){
+  if(target<=0)return{list:[],sum:0};
+  const best=Array(target+1).fill(null);best[0]=[];
+  for(let s=1;s<=target;s++)for(const h of heights)
+    if(s>=h&&best[s-h]&&(!best[s]||best[s-h].length+1<best[s].length))best[s]=[...best[s-h],h];
+  for(let s=target;s>=Math.max(0,target-3);s--)if(best[s])return{list:best[s],sum:s};
+  return{list:[],sum:0,fail:true};
+}
+function mOpts(){return{font:$("mFont").value||"defont",size:$("mSize").value,ncolors:+$("mColors").value,bg:+$("mBg").value,limit:+$("mLimit").value,full:$("mFull").checked||$("mEngine").value==="hires",engine:$("mEngine").value,hiresW:+$("mHiresW").value,pos:$("mPos").value,out:$("mEngine").value==="hires"?$("mOut").value:"direct",thrift:+$("mThrift").value,alpha:+$("mAlpha").value,strokes:$("mStrokes").checked,bgMode:$("mBgMode").value,premium:$("mPrem").checked,rows:+$("mRows").value,custom:$("mCustom").checked&&$("mPrem").checked,edge:+$("mEdge").value,lineLayers:+$("mLines").value,freeLines:+$("mFree").value,detail:+$("mDetail").value,maxComments:+$("mMax").value}}
+// コマンドは「その結果を作ったときの設定」で組む(変換中に設定を変えても、古い結果に新しいサイズを付けて崩さない)
+function mCmd(color,font,command){if(command)return command;const u=(multi&&multi.used)||mOpts();return [$("mPos").value,color,u.size,font||u.font,"ender",u.full?"full":""].filter(Boolean).join(" ")}
+// 投稿・取り込みでコメントの前後の空白が削られても位置が変わらないよう、前後に幅0の字(U+200B)を置く
+// 空白だけのコメント(足場)は点字の空白(U+2800)にする(空白として扱われず、行の高さはそのまま)
+const ZW="\u200b",WS=/[\s\u3000\u00a0]/;
+function guardLine(t){
+  if(!t.replace(/[\s\u3000\u00a0]/g,""))return "\u2800";
+  const add=()=>(WS.test(t[0])?1:0)+(WS.test(t[t.length-1])?1:0);
+  // 75\u6587\u5b57\u306b\u53ce\u3081\u308b: 1\u884c1\u30b3\u30e1\u30f3\u30c8\u306e\u884c\u672b\u306e\u534a\u89d2\u7a7a\u767d(\u3069\u306e\u884c\u306b\u3082\u540c\u3058\u3060\u3051\u4ed8\u3044\u3066\u3044\u308b)\u3092\u5916\u3057\u3066\u3001\u5370\u306e\u5834\u6240\u3092\u4f5c\u308b
+  while(!t.includes("\n")&&t.length+add()>75&&/[ \u00a0]/.test(t[t.length-1]))t=t.slice(0,-1);
+  return (WS.test(t[0])?ZW:"")+t+(WS.test(t[t.length-1])?ZW:"");
+}
+function buildPlan(){
+  const o=opts();plan=[];
+  if(isMulti()){
+    if(multi)multi.layers.forEach(L=>L.comments.forEach(c=>plan.push({line:c.text,command:mCmd(L.color,L.font,L.command),color:L.color,tag:`${L.color} ${c.a}-${c.b}列 ${c.chars}字`})));
+    viewPlan=plan;
+    if(multi&&multi.used&&multi.used.out==="replace")plan=replacePlan(plan);
+    return;
+  }
+  viewPlan=null;
+  if(isLayer()&&layers){
+    const N=layers.a.length,h=+$("rowH").value,H=+$("screenH").value;
+    layers.a.forEach(l=>plan.push({line:l,command:cmd("ue",layers.colorA,o.size),color:layers.colorA,tag:"ue"}));
+    const heights=$("scaf").value.split(",").map(x=>+x.trim()).filter(x=>H_SIZE[x]);
+    const sc=solveScaffold(H-N*h,heights);
+    sc.list.forEach(x=>plan.push({line:BLANK,command:cmd("shita","white",H_SIZE[x]),color:null,tag:"足場 "+x+"px"}));
+    [...layers.b].reverse().forEach(l=>plan.push({line:l,command:cmd("shita",layers.colorB,o.size),color:layers.colorB,tag:"shita"}));
+    const over=N*h>H;
+    $("layerInfo").textContent=`上${layers.colorA} / 下${layers.colorB}。${N}行 x ${h}px = ${N*h}px、画面 ${H}px。`+
+      (over?" 画面の高さを超えています。重ならないので「行数を画面の高さに収める」を押してください。":
+        (sc.fail?" 足場の組み合わせが見つかりません(高さの候補を増やしてください)。":` 足場 ${sc.list.length}個(${sc.sum}px、誤差${H-N*h-sc.sum}px)`));
+  }else{
+    const idx=lines.map((_,i)=>i);if(o.position==="shita")idx.reverse();
+    idx.forEach(i=>plan.push({line:lines[i],command:cmd(o.position,colors[i],o.size),color:colors[i],li:i}));
+  }
+  for(const p of plan)p.line=guardLine(p.line);
+}
+// ---- @置換(ニコスクリプト)で貼る ----
+// 投稿者コメント: @置換 "呼び出しの言葉" "CAの本文(改行は \n)" 全 コメ 完全一致  (コマンド欄: 位置 色 サイズ フォント)
+// 呼び出し: 通常コメントで「呼び出しの言葉」を ender full 付きで書くと、そのコメントがCAに置き換わる
+let viewPlan=null;
+function replacePlan(items){
+  const head=(($("mKey").value||"CA").replace(/[\s"'「」\\]/g,"")||"CA").slice(0,3),w=String(items.length).length<2?2:String(items.length).length;
+  const rules=[],calls=[];
+  items.forEach((p,k)=>{
+    const key=head+String(k+1).padStart(w,"0");
+    const t=p.command.split(/\s+/),keep=t.filter(x=>!["ender","full"].includes(x));
+    const body=p.line.replace(/\\/g,"\\\\").replace(/"/g,"\\\"").replace(/\n/g,"\\n");
+    const rule=`@置換 "${key}" "${body}" 全 コメ 完全一致`;
+    rules.push({line:rule,command:keep.join(" "),color:p.color,tag:`投稿者コメント(置換) ${key} ${rule.length}字`});
+    const loc=t.find(x=>["ue","shita","naka"].includes(x))||"shita",size=t.find(x=>["big","medium","small"].includes(x))||"medium";
+    calls.push({line:key,command:`${loc} ${size} ender full`,color:null,tag:`呼び出し ${key}`});
+  });
+  return[...rules,...calls];
+}
+// ---- 投稿者コメントを JSON で書き出す ----
+// 投稿者コメント編集画面の形式: [{"time": "分:秒.百分の一秒", "command": "コマンド(空白区切り)", "comment": 本文}]
+// @置換のときは置換の文(投稿者コメント)だけを入れる
+function ownerItems(){
+  if(!plan.length)return[];                            // 通常CAでも書き出す(一覧の並びのまま)
+  if(multi&&multi.engine==="hires"&&multi.used&&multi.used.out==="replace")return plan.filter(p=>p.line.startsWith("@置換 "));
+  return plan;
+}
+function ownerJSON(){
+  const st=Math.max(0,+$("exStart").value||0),lg=Math.round(+$("exLong").value||0);
+  const cs=Math.round(st*100),time=`${String(Math.floor(cs/6000)).padStart(2,"0")}:${String(Math.floor(cs/100)%60).padStart(2,"0")}.${String(cs%100).padStart(2,"0")}`;
+  return ownerItems().map(p=>({time,
+    command:p.command.split(/\s+/).filter(Boolean).concat(lg>0?[`@${Math.min(3600,lg)}`]:[]).join(" "),
+    comment:p.line}));   // 空行の印(続いた空行が詰められないように)は生成のときに字数込みで入れてある
+}
+function updExport(){
+  if(!$("exportBox"))return;
+  const items=ownerItems(),n=items.length;
+  $("exSave").disabled=$("exCopy").disabled=!n;
+  $("exportCount").textContent=n?`${n}件`:"未生成";
+  if(!n){$("exPeek").textContent="生成すると、ここにJSONの先頭が表示されます。";return}
+  const js=JSON.stringify(ownerJSON(),null,1);
+  $("exPeek").textContent=js.slice(0,600)+(js.length>600?"\n…":"");
+}
+$("exSave").onclick=()=>{
+  const blob=new Blob([JSON.stringify(ownerJSON(),null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=(multi&&multi.engine==="hires"&&multi.used&&multi.used.out==="replace")?"ca_owner_replace.json":caMode==="hires"?"ca_owner_comments.json":"ca_normal_comments.json";
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  $("exState").textContent=`${a.download} を保存しました`;
+};
+$("exCopy").onclick=async()=>{$("exState").textContent=await copy(JSON.stringify(ownerJSON(),null,1))?"コピーしました":"コピーできませんでした"};
+for(const id of["exStart","exLong"])$(id).addEventListener("input",updExport);
+let mReq=0;
+async function convertMulti(){
+  const id=++mReq,used=mOpts();
+  try{await glyphsReady}catch{}                          // 実フォントの字形を送り終えてから変換
+  const t0=Date.now(),tick=()=>{if(id===mReq&&!done)$("mInfo").textContent=`変換中… ${Math.round((Date.now()-t0)/1000)}秒(small・21行で1分ほど。サイズ・行数・層の数が多いほど長くなります)`};
+  let done=false;tick();const tm=setInterval(()=>{if(done||id!==mReq)clearInterval(tm);else tick()},1000);
+  if(multi&&JSON.stringify(multi.used)!==JSON.stringify(used)){multi=null;plan=[];$("pvbox").innerHTML="";$("pvInfo").textContent=""}  // 設定が変わった古い結果は出さない
+  const head=new TextEncoder().encode(JSON.stringify(used)+"\n");
+  const r=await fetch("/api/multi",{method:"POST",body:new Blob([head,imgBlob])});
+  const d=await r.json();done=true;
+  if(id!==mReq)return;                                   // もっと新しい変換を始めていたら、この結果は捨てる
+  if(!r.ok){$("err").textContent=d.error;return}
+  d.used=d.budget&&d.budget.size_used?{...used,size:d.budget.size_used}:used;multi=d;cursor=0;lines=[];   // 上限に合わせてサイズを変えたときは、コマンドもそのサイズにする
+  const n=d.layers.reduce((a,L)=>a+L.comments.length,0);
+  $("mInfo").textContent=`${d.cols}列 x ${d.rows}行(+固定用の${d.fixed-d.rows}行)、${d.layers.length}層 / ${n}コメント`+(d.score?` 再現度: 平均色差ΔE ${d.score.deltaE}(小さいほど良い)・ΔE20未満 ${d.score.match}%`:"")+(d.dropped?`。置けなかったセル: ${d.dropped}(最大文字数を増やすと減ります)`:"。すべて収まりました")+budgetNote(d.budget,!!d.hires);
+  render(d.preview);
+}
+function budgetNote(b,hires){                                   // 1画面40件の上限に合わせて減らした内容
+  if(!b||!b.max)return "";
+  let t=`。コメント数 ${b.total}/${b.max}件`;
+  if(!b.fits)return t+"(色を1つまで減らしても上限を超えています。上限の数を見直してください)";
+  const cut=[];
+  if(b.size_used)cut.push(`サイズを${b.size_from}→${b.size_used}に変えました`);
+  if(b.w_used&&b.w_used!==b.w_from)t+=`(余った枠で1行の文字数を${b.w_from}→${b.w_used}に増やして細かくしました)`;
+  if(b.layers_used<b.layers_req)cut.push(`色の層を${b.layers_req}→${b.layers_used}に減らしました`);
+  if(b.trimmed)cut.push(`小さな短冊${b.trimmed}件を外しました`);
+  return t+(cut.length?`(上限に収めるため${cut.join("、")}${hires?"":"。「1コメントの最大文字数」を増やせると細かくできます"})`:"");
+}
+async function convert(){
+  if(!imgBlob)return;
+  $("err").textContent="";
+  if(isMulti())return convertMulti();
+  const head=new TextEncoder().encode(JSON.stringify(opts())+"\n");
+  const r=await fetch("/api/convert",{method:"POST",body:new Blob([head,imgBlob])});
+  const d=await r.json();
+  if(!r.ok){$("err").textContent=d.error;return}
+  lines=d.lines;autoColors=d.autoColors;layers=d.layers;cursor=0;
+  if($("colorMode").value==="manual")colors=[];
+  applyColorMode();render(d.layers.preview&&isLayer()?d.layers.preview:null);
+}
+let lastPv=null;
+function nicoPreview(){
+  if(!plan.length){$("pvInfo").textContent="";return false}
+  let cv=$("nicoCanvas");
+  if(!cv){$("pvbox").innerHTML=`<canvas id="nicoCanvas" aria-label="ニコニコ動画での見え方のプレビュー" style="width:100%;display:block;border-radius:6px"></canvas>`;cv=$("nicoCanvas")}
+  const st=drawNico(cv,viewPlan||plan,$("pvBg").value);   // @置換のときは、置き換わった後の見え方を描く
+  $("pvInfo").textContent=`${st.n}コメントを 1920x1080(16:9)の画面に、実際のプレイヤーと同じ規則で描画。`+
+    (st.resizedX?(isMulti()&&!(multi&&multi.engine==="hires")?` ⚠ ${st.resizedX}コメントが横幅オーバーで縮小されます(絵がずれます)。`
+      :` ${st.resizedX}コメントは横幅に合わせて縮小されます(この方式では想定どおり)。`+(multi&&multi.engine==="hires"?` 高精細: ${multi.cols}列 x ${multi.rows}行。投稿者コメント(1コメント1024文字まで)で投稿してください。`:"")):"")+
+    (st.resizedY?` ⚠ ${st.resizedY}コメントが改行リサイズで小さくなります(ender を付けてください)。`:"")+
+    (st.random?` ⚠ ${st.random}コメントが画面に収まらずランダムな位置に出ます。`:"");
+  return true;
+}
+async function preview(){
+  if($("pvMode").value==="nico"&&nicoPreview())return;
+  if(isMulti()){if(lastPv)$("pvbox").innerHTML=`<img id="preview" alt="CAのプレビュー" src="${lastPv}">`;return}
+  if(!lines.length)return;
+  const body=isLayer()&&layers?{layers,dark:$("bg").value==="dark"}:{lines,colors,dark:$("bg").value==="dark"};
+  const r=await fetch("/api/preview",{method:"POST",body:JSON.stringify(body)});
+  const d=await r.json();
+  $("pvbox").innerHTML=`<img id="preview" alt="CAのプレビュー" src="${d.preview}">`;
+}
+function render(pv){
+  $("layerBox").hidden=isMulti()||!isLayer();$("multiBox").hidden=!isMulti();$("normalBox").hidden=isMulti();
+  buildPlan();
+  $("lines").innerHTML=plan.map((p,k)=>`<div class="line ${k<cursor?"done":""}"><span class="no">${k+1}/${plan.length}</span>
+    ${p.li!=null?`<select data-li="${p.li}" aria-label="${k+1}行目の色">${colorList().map(c=>`<option ${c===colors[p.li]?"selected":""}>${c}</option>`).join("")}</select>`:`<span class="note">${p.tag}</span>`}
+    <span class="txt"></span><button data-k="${k}">コピー</button></div>`).join("");
+  [...$("lines").children].forEach((el,k)=>el.querySelector(".txt").textContent=plan[k].line.replace(/\u00a0/g,"·").replace(/\n/g,"⏎"));
+  $("nextInfo").textContent=cursor<plan.length?`次: ${cursor+1}/${plan.length} 行目`:"すべてコピー済み";
+  $("command").value=cursor<plan.length?plan[cursor].command:"";
+  for(const id of["copyNext","resetNext","autoStart"])$(id).disabled=!plan.length;
+  updExport();
+  if(pv)lastPv=pv;
+  if(pv&&$("pvMode").value!=="nico")$("pvbox").innerHTML=`<img id="preview" alt="CAのプレビュー" src="${pv}">`;else preview();
+}
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{}
+  const t=document.createElement("textarea");t.value=text;document.body.append(t);t.select();
+  const ok=document.execCommand("copy");t.remove();return ok;
+}
+$("lines").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+  const k=+b.dataset.k;if(await copy(plan[k].line)){cursor=Math.max(cursor,k+1);render()}});
+$("lines").addEventListener("change",e=>{const s=e.target.closest("select");if(!s)return;
+  colors[+s.dataset.li]=s.value;$("colorMode").value="manual";render()});
+$("copyCmd").onclick=()=>copy($("command").value);
+$("copyNext").onclick=async()=>{if(cursor<plan.length&&await copy(plan[cursor].line)){cursor++;render()}};
+$("resetNext").onclick=()=>{cursor=0;render()};
+
+// ---- 切り抜き(元画像の一部だけを使うと、そのぶん大きく=細かく描ける) ----
+let srcImg=null,crop=null,dragStart=null;
+function drawCrop(tmp){
+  const cv=$("cropCv"),ctx=cv.getContext("2d"),r=tmp||crop;
+  cv.width=srcImg.naturalWidth;cv.height=srcImg.naturalHeight;ctx.drawImage(srcImg,0,0);
+  if(r){ctx.fillStyle="rgba(0,0,0,0.55)";
+    ctx.fillRect(0,0,cv.width,r.y);ctx.fillRect(0,r.y+r.h,cv.width,cv.height-r.y-r.h);
+    ctx.fillRect(0,r.y,r.x,r.h);ctx.fillRect(r.x+r.w,r.y,cv.width-r.x-r.w,r.h);
+    ctx.strokeStyle="#4da3ff";ctx.lineWidth=Math.max(2,cv.width/300);ctx.strokeRect(r.x,r.y,r.w,r.h)}
+  $("cropInfo").textContent=r?`範囲 ${Math.round(r.w)}x${Math.round(r.h)}px(元 ${cv.width}x${cv.height})`:"全体を使用中";
+}
+function cropPt(e){const cv=$("cropCv"),b=cv.getBoundingClientRect();
+  return{x:Math.max(0,Math.min(cv.width,(e.clientX-b.left)*cv.width/b.width)),y:Math.max(0,Math.min(cv.height,(e.clientY-b.top)*cv.height/b.height))}}
+function rectOf(a,b){return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)}}
+async function applyCrop(){
+  if(!crop){imgBlob=srcFile;return markStale()}
+  const c=document.createElement("canvas");c.width=Math.round(crop.w);c.height=Math.round(crop.h);
+  c.getContext("2d").drawImage(srcImg,crop.x,crop.y,crop.w,crop.h,0,0,c.width,c.height);
+  imgBlob=await new Promise(r=>c.toBlob(r,"image/png"));markStale();
+}
+$("cropCv").onpointerdown=e=>{if(!srcImg)return;dragStart=cropPt(e);$("cropCv").setPointerCapture(e.pointerId)};
+$("cropCv").onpointermove=e=>{if(dragStart)drawCrop(rectOf(dragStart,cropPt(e)))};
+$("cropCv").onpointerup=e=>{if(!dragStart)return;const r=rectOf(dragStart,cropPt(e));dragStart=null;
+  crop=(r.w>=16&&r.h>=16)?r:null;drawCrop();applyCrop()};
+$("cropReset").onclick=()=>{crop=null;drawCrop();applyCrop()};
+let srcFile=null;
+function setFile(f){if(!f||!f.type.startsWith("image/"))return;imgBlob=f;srcFile=f;crop=null;
+  const u=URL.createObjectURL(f);$("dropText").innerHTML=`<img src="${u}" alt=""> ${f.name||"貼り付けた画像"}`;$("drop").classList.add("has");
+  srcImg=new Image();srcImg.onload=()=>{$("cropBox").style.display="grid";drawCrop()};srcImg.src=u;
+  markStale()}
+$("drop").onclick=()=>$("file").click();
+$("drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("file").click()};
+$("file").onchange=e=>setFile(e.target.files[0]);
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};
+$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");setFile(e.dataTransfer.files[0])};
+document.addEventListener("paste",e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith("image/"));if(f)setFile(f)});
+
+// 設定を変えても自動では作り直さない(時間がかかるため)。「生成する」を押したときだけ作る
+let genBusy=false,stale=true;
+function updGen(){const b=$("genBtn"),has=plan.length>0;
+  b.disabled=!imgBlob||genBusy;
+  if(!genBusy)b.textContent=has&&!stale?"もう一度生成する":"生成する";
+  b.classList.toggle("pulse",!!imgBlob&&stale&&!genBusy);
+  $("genState").textContent=!imgBlob?"まず画像を指定してください。":genBusy?"":
+    stale?(has?"設定が変わりました。「生成する」を押すと作り直します。":"設定を決めたら「生成する」を押してください。"):""}
+function markStale(){stale=true;updGen()}
+async function generate(){
+  if(!imgBlob||genBusy)return;
+  genBusy=true;stale=false;updGen();
+  const b=$("genBtn"),t0=Date.now(),tm=setInterval(()=>b.textContent=`生成中… ${Math.round((Date.now()-t0)/1000)}秒`,250);
+  b.textContent="生成中… 0秒";
+  try{await convert()}finally{clearInterval(tm);genBusy=false;updGen()}
+}
+$("genBtn").onclick=generate;
+const again=markStale;
+$("th").oninput=()=>{$("thv").textContent=$("th").value;again()};
+for(const id of["mode","invert","rows","colorA","colorB"])$(id).onchange=again;
+$("color").onchange=()=>{if($("colorMode").value==="manual")colors=lines.map(()=>$("color").value);applyColorMode();render()};
+$("colorMode").onchange=()=>{applyColorMode();render();if(isLayer()&&!layers&&imgBlob)again()};
+$("size").onchange=()=>{$("rowH").value=SIZE_H[$("size").value];applyColorMode();render()};
+for(const id of["position","font","screenH","rowH","scaf"])$(id).onchange=()=>{applyColorMode();render()};
+// プレミアム会員かどうか(2か所のチェックは同じ意味なのでそろえる)。色の選び方が変わるので作り直す
+function premUI(src){const on=$(src).checked;$("premium").checked=on;$("mPrem").checked=on;
+  $("mCustom").disabled=!on;$("customLbl").style.opacity=on?"":".5";fillColorSelects();render();markStale()}
+$("premium").onchange=()=>premUI("premium");
+$("fitRows").onclick=()=>{$("rows").value=Math.max(4,Math.min(40,Math.floor(+$("screenH").value/+$("rowH").value)));again()};
+$("bg").onchange=preview;
+$("pvMode").onchange=()=>{$("pvbox").innerHTML="";$("pvInfo").textContent="";preview()};
+$("pvBg").onchange=preview;
+$("engine").onchange=()=>{if(!isMulti())multi=null;render();markStale()};
+const SCREEN_ROWS={big:8,medium:13,small:21};
+$("mSize").addEventListener("change",()=>{$("mRows").value=SCREEN_ROWS[$("mSize").value];$("mRows").max=SCREEN_ROWS[$("mSize").value]});
+$("mAnalyze").onclick=()=>$("mAnalyzeFile").click();
+$("mAnalyzeFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const r=await fetch("/api/analyze",{method:"POST",body:f});const d=await r.json();
+  if(!d.ok){$("mAnalyzeInfo").textContent=d.error;return}
+  $("mSize").value=d.size;$("mRows").max=d.size_rows;$("mRows").value=Math.min(d.rows,d.size_rows);
+  $("mAnalyzeInfo").textContent=`${d.lines_found}本の線から1行=約${d.pitch}px、画面${d.height}px → ${d.rows}行(${d.size})`;
+  markStale()};
+for(const id of["mMax","mSize","mRows","mColors","mBg","mLimit","mFull","mEngine","mAlpha","mBgMode","mStrokes","mPrem","mCustom","mEdge","mLines","mFree","mDetail","mHiresW"])$(id).onchange=again;
+// 高精細CAのマス目(ca_hires.geometry と同じ式: 1行を W 文字にそろえて臨界幅リサイズ)
+const H_FS={big:39,medium:27,small:18},H_CNT={big:[8.4,7.8],medium:[13.1,11.3],small:[21,16.6]};
+function hiresGeo(size,W,full){const fs=H_FS[size],[dflt,dbl]=H_CNT[size],ch=384/dbl,lh=(384-ch)/(dflt-1),lim=full?683:512;
+  let lo=1e-6,hi=ch;for(let i=0;i<20;i++){const m=Math.floor((lo+hi)/2*1000)/1000;if(Math.ceil(W*fs*m/ch)<=lim)lo=m;else hi=m}
+  return Math.round(384/(lh*lo/ch))}
+function sizeLabels(){const h=$("mEngine").value==="hires",W=+$("mHiresW").value||132,full=$("mFull").checked||h;
+  for(const o of $("mSize").options){const n={big:8,medium:13,small:21}[o.value];
+    o.textContent=h?`${o.value}(${W}列 x ${hiresGeo(o.value,W,full)}行)`:`${o.value}(${n}行)`}
+  $("hiresInfo").textContent=h?`→ ${W}列 x ${hiresGeo($("mSize").value,W,full)}行`:""}
+for(const id of["mHiresW","mSize","mFull","mEngine"])$(id).addEventListener("change",sizeLabels);
+$("mHiresW").addEventListener("input",sizeLabels);
+// 高精細CA と 通常CA は別の道具として扱う。共通の欄(サイズ・層の数・位置・フォント)も種類ごとに別々に覚える
+const MODE_KEYS=["mSize","mColors","mPos","mFont"];
+const modeVals={hires:{mSize:"medium",mColors:"14",mPos:"shita",mFont:"gothic"},
+                normal:{mSize:"medium",mColors:"8",mPos:"ue",mFont:"gothic",mEngine:"fit"}};
+let caMode="hires";
+function setMode(m,first){
+  if(!first){for(const k of MODE_KEYS)modeVals[caMode][k]=$(k).value;
+    if(caMode==="normal")modeVals.normal.mEngine=$("mEngine").value}
+  caMode=m;const h=m==="hires";
+  document.body.classList.toggle("m-hires",h);document.body.classList.toggle("m-normal",!h);
+  $("tabHires").setAttribute("aria-selected",h);$("tabNormal").setAttribute("aria-selected",!h);
+  $("mColors").max=h?32:10;
+  for(const k of MODE_KEYS)$(k).value=modeVals[m][k];
+  $("mEngine").querySelector('option[value="hires"]').hidden=true;
+  if(h){$("engine").value="multi";$("mEngine").value="hires";$("mFull").checked=true}
+  else $("mEngine").value=modeVals.normal.mEngine;
+  multi=null;lastPv=null;$("mInfo").textContent="";$("pvInfo").textContent="";
+  $("pvbox").innerHTML=`<div class="empty">「生成する」を押すと、ここにCAが表示されます。</div>`;
+  sizeLabels();render();markStale();
+}
+$("tabHires").onclick=()=>{if(caMode!=="hires")setMode("hires")};
+$("tabNormal").onclick=()=>{if(caMode!=="normal")setMode("normal")};
+setMode("hires",true);
+$("mOut").onchange=()=>{$("keyBox").style.display=$("mOut").value==="replace"?"":"none";$("replaceNote").style.display=$("mOut").value==="replace"?"":"none";markStale()};
+$("mKey").onchange=()=>render();
+$("mThrift").onchange=markStale;
+$("keyBox").style.display="none";$("replaceNote").style.display="none";
+$("mPos").onchange=()=>{render();if(caMode==="hires")markStale()};   // 高精細はコマンドに位置が入っているので作り直す
+$("mPrem").onchange=()=>premUI("mPrem");
+$("mFont").onchange=again;                               // 字形がフォントで違うので作り直す
+
+$("autoStart").onclick=async()=>{
+  const body={items:plan.map(p=>({line:p.line,command:p.command})),sendCommand:$("sendCommand").checked,
+    countdown:+$("countdown").value,interval:+$("interval").value};
+  const r=await fetch("/api/paste",{method:"POST",body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)$("astatus").textContent=d.error;else poll();
+};
+$("autoStop").onclick=()=>fetch("/api/stop",{method:"POST",body:"{}"});
+function poll(){clearInterval(timer);timer=setInterval(async()=>{
+  const s=await(await fetch("/api/status")).json();
+  $("astatus").textContent=s.message+(s.remain?` (あと${s.remain}秒)`:"");
+  if(!s.running)clearInterval(timer)},500)}
+render();
+const glyphsReady=sendGlyphs();
+fetch("/api/status").then(r=>r.json()).then(s=>{$("astatus").textContent=s.message;if(s.running)poll()}).catch(()=>{});
+</script>
+</body>
+</html>

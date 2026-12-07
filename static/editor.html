@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAエディター - CA作成ツール</title>
+<style>
+:root{
+  --bg:#0f1218;--card:#181d27;--card2:#1e2430;--fg:#e9ecf3;--mute:#98a1b3;--faint:#6b7486;
+  --line:#2a3140;--line2:#353d4f;--accent:#5b8cff;--accent-fg:#0b1020;--accent-soft:rgba(91,140,255,.14);
+  --warn:#f3a45f;--ok:#5fd39b;--bad:#ff7a7a;--radius:12px;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+@media(prefers-color-scheme:light){:root{
+  --bg:#f3f5f9;--card:#fff;--card2:#f7f8fb;--fg:#1b2130;--mute:#5d6678;--faint:#8a93a5;
+  --line:#e1e5ec;--line2:#d3d8e2;--accent:#3366e6;--accent-fg:#fff;--accent-soft:rgba(51,102,230,.10);
+  --warn:#b55a0b;--ok:#0f7a4b;--bad:#c43030}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark light}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
+.top .in{padding:10px 20px;display:flex;align-items:center;gap:14px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#ff7ab6,var(--accent));display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px}
+.top h1{margin:0;font-size:16px}
+.top .sub{color:var(--mute);font-size:12px}
+.top nav{margin-left:auto;display:flex;gap:14px}
+.top nav a{color:var(--accent);text-decoration:none;font-size:13px}
+main{padding:14px 20px;display:grid;gap:16px;grid-template-columns:320px minmax(0,1fr);align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:12px;align-content:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:grid;gap:10px}
+section h2{margin:0;font-size:14px}
+label{display:grid;gap:3px;color:var(--mute);font-size:12px}
+label.check{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:13px}
+input,select,textarea,button{font:inherit;color:var(--fg)}
+input[type=number],input[type=text],select,textarea{background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;width:100%}
+textarea{min-height:90px;resize:vertical;font-size:12px;font-family:var(--mono)}
+.row{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+.note{color:var(--mute);font-size:12px;margin:0}
+.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tools button{padding:6px 4px;font-size:12px;line-height:1.3}
+.tools button small{display:block;color:var(--faint);font-size:10px}
+.pal{display:flex;flex-wrap:wrap;gap:5px}
+.sw{width:28px;height:28px;border-radius:7px;border:2px solid var(--line2);cursor:pointer;position:relative;padding:0}
+.sw.cur{outline:2px solid var(--accent);outline-offset:2px}
+.sw.empty{background:repeating-conic-gradient(#555 0 25%,#333 0 50%) 0/10px 10px}
+.cur-color{display:flex;align-items:center;gap:8px;font-size:13px}
+.cur-color i{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);display:inline-block}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px;display:grid;gap:8px;min-width:0}
+.status{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;color:var(--mute)}
+.status b{color:var(--fg);font-weight:600}
+.view{overflow:auto;max-height:calc(100vh - 170px);border-radius:8px;background:#000;position:relative}
+#cv{display:block;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+.layers{display:grid;gap:3px;font-size:12px}
+.layers div{display:flex;gap:8px;align-items:center}
+.layers i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line2)}
+.drop{border:1px dashed var(--line2);border-radius:8px;padding:8px;text-align:center;color:var(--mute);cursor:pointer;font-size:12px}
+.drop:hover{border-color:var(--accent)}
+details summary{cursor:pointer;color:var(--mute);font-size:12px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-radius:4px;padding:0 4px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="logo">CA</div>
+  <div><h1>CAエディター</h1><div class="sub">マス目に色を塗ってコメントアートを描く・直す(高精細CA・投稿者コメント)</div></div>
+  <nav><a href="/">CA作成ツール</a></nav>
+</div></div>
+
+<main>
+<div class="col">
+  <section>
+    <h2>道具</h2>
+    <div class="tools" id="tools">
+      <button data-t="pen" class="on">ペン<small>B</small></button>
+      <button data-t="eraser">消しゴム<small>E</small></button>
+      <button data-t="fill">塗りつぶし<small>G</small></button>
+      <button data-t="picker">スポイト<small>I</small></button>
+      <button data-t="line">直線<small>L</small></button>
+      <button data-t="rect">四角<small>R</small></button>
+      <button data-t="rectf">四角(塗)<small>Shift+R</small></button>
+      <button data-t="ellipse">円<small>O</small></button>
+      <button data-t="ellipsef">円(塗)<small>Shift+O</small></button>
+      <button data-t="text">文字<small>T</small></button>
+      <button data-t="move">全体を動かす<small>M</small></button>
+      <button data-t="replace">色を置換<small>X</small></button>
+    </div>
+    <div class="row">
+      <label>太さ <span id="bsv">1</span><input id="brush" type="range" min="1" max="12" value="1"></label>
+      <label class="check" style="align-self:end"><input id="mirror" type="checkbox">左右対称</label>
+    </div>
+    <div id="textOpts" hidden class="row" style="grid-template-columns:1fr">
+      <label>文字(クリックした所に置く)<input id="txt" type="text" value="CA"></label>
+      <div class="row">
+        <label>高さ(行)<input id="txtH" type="number" min="3" max="69" value="14"></label>
+        <label>フォント<select id="txtF"><option value="'Yu Gothic','Meiryo',sans-serif" selected>ゴシック</option><option value="'Yu Mincho','MS Mincho',serif">明朝</option><option value="'UD Digi Kyokasho N-B','Yu Gothic',sans-serif">教科書体</option></select></label>
+        <label class="check" style="align-self:end"><input id="txtB" type="checkbox" checked>太字</label>
+      </div>
+    </div>
+    <div class="bar"><button id="undo" title="Ctrl+Z">↶ 戻す</button><button id="redo" title="Ctrl+Y">↷ やり直す</button><button id="clear">全部消す</button></div>
+    <details><summary>キー操作</summary><p class="note">右クリック = 消しゴム、<kbd>[</kbd> <kbd>]</kbd> 太さ、<kbd>Ctrl+Z</kbd> 戻す、<kbd>Ctrl+Y</kbd> やり直す、<kbd>Ctrl+ホイール</kbd> 拡大縮小、全体を動かすは矢印キーでも1マスずつ動く。</p></details>
+  </section>
+
+  <section>
+    <h2>色</h2>
+    <div class="cur-color">いまの色: <i id="curSw"></i><b id="curName">white</b></div>
+    <div class="pal" id="pal"></div>
+    <label class="check"><input id="prem" type="checkbox">プレミアム会員(white2 などとカラーコードを使う)</label>
+    <div class="bar" id="customRow" hidden><input id="custom" type="color" value="#ff66aa" style="width:44px;height:30px;padding:0;border:0;background:none"><button id="addCustom">この色を足す</button></div>
+    <p class="note">black は縁取りが白く出て格子になるので使えません。何も塗っていないマスは動画が見えます。</p>
+  </section>
+
+  <section>
+    <h2>マス目</h2>
+    <div class="row">
+      <label>大きさ<select id="size"><option value="big">big</option><option value="medium" selected>medium</option><option value="small">small</option></select></label>
+      <label>1行の文字数(列)<input id="W" type="number" min="16" max="132" value="132"></label>
+    </div>
+    <p class="note" id="gInfo"></p>
+    <p class="note">列が多いほど細かくなります。132列より多いとニコニコで位置がずれるので132までです。</p>
+  </section>
+
+  <section>
+    <h2>読み込み</h2>
+    <div class="drop" id="pickImg">画像から下書きを作る<input id="imgFile" type="file" accept="image/*" hidden></div>
+    <div class="row">
+      <label>色の数<input id="nc" type="number" min="1" max="12" value="6"></label>
+      <label>背景<select id="bgMode"><option value="auto" selected>なし(主役だけ)</option><option value="none">あり(全体)</option><option value="edge">白い縁だけ外す</option></select></label>
+    </div>
+    <div class="drop" id="pickJson">CAのJSONを開いて直す<input id="jsonFile" type="file" accept=".json,application/json" hidden></div>
+    <div class="drop" id="pickRef">なぞる用の下絵を敷く(書き出しには入らない)<input id="refFile" type="file" accept="image/*" hidden></div>
+    <div class="row" id="refRow" hidden>
+      <label>下絵の濃さ<input id="refA" type="range" min="0" max="100" value="45"></label>
+      <button id="refOff" style="align-self:end">下絵を外す</button>
+    </div>
+    <p class="note" id="ioMsg"></p>
+  </section>
+
+  <section>
+    <h2>書き出し(投稿者コメントのJSON)</h2>
+    <div class="row">
+      <label>出す時刻(秒)<input id="t0" type="number" min="0" step="0.1" value="0"></label>
+      <label>出す長さ(秒)<input id="dur" type="number" min="0.5" step="0.5" value="5"></label>
+      <label>1コメントの文字数<input id="limit" type="number" min="75" max="1023" value="1023"></label>
+    </div>
+    <div class="bar"><button class="pri" id="save">JSONを保存</button><button id="copy">コピー</button></div>
+    <p class="note" id="exMsg"></p>
+    <div class="layers" id="layers"></div>
+  </section>
+</div>
+
+<div class="wrap">
+  <div class="status">
+    <span>位置 <b id="pos">-</b></span>
+    <span>コメント <b id="cnt">0</b> 件 <span id="cntNote"></span></span>
+    <span>拡大 <button id="zo" style="padding:0 8px">−</button> <b id="zv">100%</b> <button id="zi" style="padding:0 8px">＋</button></span>
+    <label class="check"><input id="gridOn" type="checkbox" checked>マス目の線</label>
+    <label class="check"><input id="frameOn" type="checkbox" checked>4:3 の範囲</label>
+    <span id="saved" style="margin-left:auto"></span>
+  </div>
+  <div class="view" id="view"><canvas id="cv"></canvas></div>
+  <p class="note">表示は目安の色です。実際の色合いと見え方は、ニコニコの画面で確かめてください。</p>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const BASIC=["white","red","pink","orange","yellow","green","cyan","blue","purple"];
+const PREM=["white2","red2","pink2","orange2","yellow2","green2","cyan2","blue2","purple2","black2"];
+const RGB={white:"#ffffff",red:"#ff0000",pink:"#ff8080",orange:"#ffc000",yellow:"#ffff00",green:"#00ff00",cyan:"#00ffff",blue:"#0000ff",purple:"#c040ff",
+  white2:"#cccc99",red2:"#cc0033",pink2:"#ff33cc",orange2:"#ff6600",yellow2:"#999900",green2:"#00cc66",cyan2:"#00cccc",blue2:"#3366ff",purple2:"#6633cc",black2:"#666666"};
+const colorHex=c=>c.startsWith("#")?c:(RGB[c]||"#fff");
+const isPremColor=c=>c.startsWith("#")||PREM.includes(c);
+
+// ---------------------------------------------------------------- 状態
+let G={cols:132,rows:69,cell_w:5.17,cell_h:5.54};   // マス目
+let cells=new Int16Array(G.cols*G.rows).fill(-1);  // 色の番号(-1 = 空き)
+let colors=["white"];                                // 色の番号 → 色名 / #カラーコード
+let cur=0, tool="pen", zoom=1, ref=null;
+let undoS=[], redoS=[];
+
+// ---------------------------------------------------------------- 色
+function colorIndex(c){let i=colors.indexOf(c);if(i<0){colors.push(c);i=colors.length-1}return i}
+function drawPalette(){
+  const prem=$("prem").checked,names=BASIC.concat(prem?PREM:[]).concat(prem?colors.filter(c=>c.startsWith("#")):[]);
+  const pal=$("pal");pal.innerHTML="";
+  for(const n of names){const b=document.createElement("button");b.className="sw"+(colors[cur]===n?" cur":"");b.style.background=colorHex(n);b.title=n;
+    b.onclick=()=>{cur=colorIndex(n);if(tool==="eraser"||tool==="picker")setTool("pen");drawPalette()};pal.appendChild(b)}
+  $("curSw").style.background=colorHex(colors[cur]);$("curName").textContent=colors[cur];
+  $("customRow").hidden=!prem;
+}
+$("prem").onchange=()=>{if(!$("prem").checked&&isPremColor(colors[cur]))cur=colorIndex("white");drawPalette();scheduleCount();autosave()};
+$("addCustom").onclick=()=>{cur=colorIndex($("custom").value.toLowerCase());drawPalette()};
+
+// ---------------------------------------------------------------- 表示
+const cv=$("cv"),ctx=cv.getContext("2d");
+let cw=8,ch=8;    // 画面上の1マスの大きさ(px)
+function layout(){
+  const base=Math.max(3,Math.floor(Math.min(($("view").clientWidth||900)-4,1400)/G.cols/G.cell_w*G.cell_w));
+  cw=base*zoom;ch=cw*G.cell_h/G.cell_w;
+  cv.width=Math.round(G.cols*cw);cv.height=Math.round(G.rows*ch);
+  $("zv").textContent=Math.round(zoom*100)+"%";
+  draw();
+}
+function draw(preview){
+  ctx.fillStyle="#000";ctx.fillRect(0,0,cv.width,cv.height);
+  if(ref){ctx.globalAlpha=$("refA").value/100;ctx.drawImage(ref.img,ref.x*cw,ref.y*ch,ref.w*cw,ref.h*ch);ctx.globalAlpha=1}
+  const show=preview||cells;
+  for(let y=0;y<G.rows;y++)for(let x=0;x<G.cols;x++){const v=show[y*G.cols+x];if(v<0)continue;
+    ctx.fillStyle=colorHex(colors[v]);ctx.fillRect(Math.floor(x*cw),Math.floor(y*ch),Math.ceil(cw),Math.ceil(ch))}
+  if($("gridOn").checked&&cw>=5){
+    ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;ctx.beginPath();
+    for(let x=1;x<G.cols;x++){const p=Math.floor(x*cw)+.5;ctx.moveTo(p,0);ctx.lineTo(p,cv.height)}
+    for(let y=1;y<G.rows;y++){const p=Math.floor(y*ch)+.5;ctx.moveTo(0,p);ctx.lineTo(cv.width,p)}
+    ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.16)";ctx.beginPath();
+    for(let x=10;x<G.cols;x+=10){const p=Math.floor(x*cw)+.5;ctx.moveTo(p,0);ctx.lineTo(p,cv.height)}
+    for(let y=10;y<G.rows;y+=10){const p=Math.floor(y*ch)+.5;ctx.moveTo(0,p);ctx.lineTo(cv.width,p)}
+    ctx.stroke();
+  }
+  if($("frameOn").checked){   // マス目全体が 16:9 の画面。点線は 4:3 の範囲(full の幅 683 のうち 512)
+    ctx.strokeStyle="rgba(255,200,0,.55)";ctx.setLineDash([6,4]);ctx.lineWidth=1;
+    const x43=(683-512)/2/683*cv.width;ctx.strokeRect(x43+.5,.5,cv.width-2*x43-1,cv.height-1);ctx.setLineDash([]);
+  }
+}
+$("gridOn").onchange=$("frameOn").onchange=()=>draw();
+$("zi").onclick=()=>{zoom=Math.min(6,zoom*1.25);layout()};
+$("zo").onclick=()=>{zoom=Math.max(.4,zoom/1.25);layout()};
+$("view").addEventListener("wheel",e=>{if(!e.ctrlKey)return;e.preventDefault();zoom=Math.max(.4,Math.min(6,zoom*(e.deltaY<0?1.15:1/1.15)));layout()},{passive:false});
+addEventListener("resize",()=>layout());
+
+// ---------------------------------------------------------------- 戻す
+function snap(){undoS.push(cells.slice());if(undoS.length>150)undoS.shift();redoS=[]}
+function undo(){if(!undoS.length)return;redoS.push(cells.slice());cells=undoS.pop();changed()}
+function redo(){if(!redoS.length)return;undoS.push(cells.slice());cells=redoS.pop();changed()}
+$("undo").onclick=undo;$("redo").onclick=redo;
+$("clear").onclick=()=>{snap();cells.fill(-1);changed()};
+
+// ---------------------------------------------------------------- 塗る
+const inside=(x,y)=>x>=0&&y>=0&&x<G.cols&&y<G.rows;
+function plot(buf,x,y,v){
+  const r=+$("brush").value,pts=[[x,y]];
+  if($("mirror").checked)pts.push([G.cols-1-x,y]);
+  for(const [px,py] of pts){const a=-Math.floor((r-1)/2),b=Math.ceil((r-1)/2);
+    for(let dy=a;dy<=b;dy++)for(let dx=a;dx<=b;dx++){
+      if(r>2&&(dx*dx+dy*dy)>(r/2)*(r/2)+.5)continue;
+      const X=px+dx,Y=py+dy;if(inside(X,Y))buf[Y*G.cols+X]=v}}
+}
+function lineCells(x0,y0,x1,y1,f){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;
+  for(;;){f(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+function shape(buf,t,x0,y0,x1,y1,v){
+  if(t==="line"){lineCells(x0,y0,x1,y1,(x,y)=>plot(buf,x,y,v));return}
+  const xa=Math.min(x0,x1),xb=Math.max(x0,x1),ya=Math.min(y0,y1),yb=Math.max(y0,y1);
+  if(t==="rect"||t==="rectf"){
+    if(t==="rectf"){for(let y=ya;y<=yb;y++)for(let x=xa;x<=xb;x++)plot(buf,x,y,v)}
+    else{lineCells(xa,ya,xb,ya,(x,y)=>plot(buf,x,y,v));lineCells(xa,yb,xb,yb,(x,y)=>plot(buf,x,y,v));lineCells(xa,ya,xa,yb,(x,y)=>plot(buf,x,y,v));lineCells(xb,ya,xb,yb,(x,y)=>plot(buf,x,y,v))}
+    return}
+  // 円(楕円)。マスは縦長なので、見た目どおりの形になるよう縦横の比を使わずマス単位で描く
+  const cx=(xa+xb)/2,cy=(ya+yb)/2,rx=Math.max(.5,(xb-xa)/2),ry=Math.max(.5,(yb-ya)/2);
+  for(let y=ya;y<=yb;y++)for(let x=xa;x<=xb;x++){
+    const d=((x-cx)/rx)**2+((y-cy)/ry)**2;
+    if(t==="ellipsef"?d<=1.05:(d<=1.05&&(((x-cx)/Math.max(.5,rx-1))**2+((y-cy)/Math.max(.5,ry-1))**2>1)))plot(buf,x,y,v)}
+}
+function flood(x,y,v){
+  const from=cells[y*G.cols+x];if(from===v)return;
+  const st=[[x,y]];
+  while(st.length){const [px,py]=st.pop();if(!inside(px,py)||cells[py*G.cols+px]!==from)continue;
+    cells[py*G.cols+px]=v;st.push([px+1,py],[px-1,py],[px,py+1],[px,py-1])}
+}
+function stampText(x,y,v){
+  const s=$("txt").value;if(!s)return;
+  const H=+$("txtH").value||14,k=8;               // 1マス = 横 k・縦 k*cell_h/cell_w の小さな絵に描いて、マスごとに読む
+  const kh=k*G.cell_h/G.cell_w,font=`${$("txtB").checked?"700 ":""}${Math.round(H*kh)}px ${$("txtF").value}`;
+  const c=document.createElement("canvas"),g=c.getContext("2d");g.font=font;
+  const w=Math.ceil(g.measureText(s).width)+4;c.width=w;c.height=Math.ceil(H*kh*1.3);
+  g.font=font;g.textBaseline="top";g.fillStyle="#fff";g.fillText(s,2,Math.round(H*kh*.1));
+  const d=g.getImageData(0,0,c.width,c.height).data,cols=Math.ceil(c.width/k),rows=Math.ceil(c.height/kh);
+  const ox=x-Math.floor(cols/2),oy=y-Math.floor(rows/2);
+  for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){
+    let sum=0,n=0;
+    for(let yy=Math.floor(r*kh);yy<Math.min(c.height,Math.floor((r+1)*kh));yy++)for(let xx=q*k;xx<Math.min(c.width,(q+1)*k);xx++){sum+=d[(yy*c.width+xx)*4+3];n++}
+    if(n&&sum/n>110){const X=ox+q,Y=oy+r;if(inside(X,Y)){cells[Y*G.cols+X]=v;if($("mirror").checked)cells[Y*G.cols+G.cols-1-X]=v}}}
+}
+function shift(dx,dy){
+  const n=new Int16Array(cells.length).fill(-1);
+  for(let y=0;y<G.rows;y++)for(let x=0;x<G.cols;x++){const X=x+dx,Y=y+dy;if(inside(X,Y))n[Y*G.cols+X]=cells[y*G.cols+x]}
+  cells=n;
+}
+
+function setTool(t){tool=t;for(const b of $("tools").children)b.classList.toggle("on",b.dataset.t===t);$("textOpts").hidden=t!=="text"}
+for(const b of $("tools").children)b.onclick=()=>setTool(b.dataset.t);
+$("brush").oninput=()=>$("bsv").textContent=$("brush").value;
+
+function cellAt(e){const r=cv.getBoundingClientRect();return [Math.floor((e.clientX-r.left)*cv.width/r.width/cw),Math.floor((e.clientY-r.top)*cv.height/r.height/ch)]}
+let drag=null;
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("pointerdown",e=>{
+  const [x,y]=cellAt(e);if(!inside(x,y))return;
+  cv.setPointerCapture(e.pointerId);
+  const erase=e.button===2||tool==="eraser",v=erase?-1:cur;
+  if(tool==="picker"){const p=cells[y*G.cols+x];if(p>=0){cur=p;drawPalette()}setTool("pen");return}
+  snap();
+  if(tool==="fill"){flood(x,y,v);changed();return}
+  if(tool==="replace"){const from=cells[y*G.cols+x];for(let i=0;i<cells.length;i++)if(cells[i]===from)cells[i]=v;changed();return}
+  if(tool==="text"){stampText(x,y,v);changed();return}
+  drag={x0:x,y0:y,x,y,v,t:erase&&tool!=="eraser"?"pen":tool};
+  if(drag.t==="pen"||drag.t==="eraser"){plot(cells,x,y,v);draw()}
+});
+cv.addEventListener("pointermove",e=>{
+  const [x,y]=cellAt(e);$("pos").textContent=inside(x,y)?`${x+1}列 ${y+1}行`:"-";
+  if(!drag)return;
+  if(drag.t==="pen"||drag.t==="eraser"){lineCells(drag.x,drag.y,x,y,(a,b)=>plot(cells,a,b,drag.v));drag.x=x;drag.y=y;draw();return}
+  if(drag.t==="move"){const dx=x-drag.x,dy=y-drag.y;if(dx||dy){shift(dx,dy);drag.x=x;drag.y=y;draw()}return}
+  drag.x=x;drag.y=y;const tmp=cells.slice();shape(tmp,drag.t,drag.x0,drag.y0,x,y,drag.v);draw(tmp);
+});
+function endDrag(){
+  if(!drag)return;
+  if(["line","rect","rectf","ellipse","ellipsef"].includes(drag.t))shape(cells,drag.t,drag.x0,drag.y0,drag.x,drag.y,drag.v);
+  drag=null;changed();
+}
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
+cv.addEventListener("pointerleave",()=>$("pos").textContent="-");
+
+addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea,select"))return;
+  const k=e.key.toLowerCase();
+  if(e.ctrlKey&&k==="z"){e.preventDefault();e.shiftKey?redo():undo();return}
+  if(e.ctrlKey&&k==="y"){e.preventDefault();redo();return}
+  if(e.ctrlKey||e.altKey)return;
+  const map={b:"pen",e:"eraser",g:"fill",i:"picker",l:"line",t:"text",m:"move",x:"replace"};
+  if(map[k]){setTool(map[k]);return}
+  if(k==="r"){setTool(e.shiftKey?"rectf":"rect");return}
+  if(k==="o"){setTool(e.shiftKey?"ellipsef":"ellipse");return}
+  if(k==="["||k==="]"){const b=$("brush");b.value=Math.max(1,Math.min(12,+b.value+(k==="]"?1:-1)));b.oninput();return}
+  const arrows={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]};
+  if(tool==="move"&&arrows[k]){e.preventDefault();snap();shift(...arrows[k]);changed()}
+});
+
+// ---------------------------------------------------------------- マス目の大きさ
+async function api(path,body){
+  const r=await fetch(path,{method:"POST",body:typeof body==="string"||body instanceof Blob?body:JSON.stringify(body)});
+  const d=await r.json();if(d.error)throw new Error(d.error);return d;
+}
+async function setGeometry(size,W,keep=true){
+  const g=await api("/api/editor/info",{size,W});
+  if(keep){const old=cells,oc=G.cols,orow=G.rows;cells=new Int16Array(g.cols*g.rows).fill(-1);
+    for(let y=0;y<Math.min(orow,g.rows);y++)for(let x=0;x<Math.min(oc,g.cols);x++)cells[y*g.cols+x]=old[y*oc+x]}
+  else cells=new Int16Array(g.cols*g.rows).fill(-1);
+  G=g;$("size").value=g.size;$("W").value=g.cols;
+  $("gInfo").textContent=`${g.cols}列 × ${g.rows}行(画面いっぱい)`;
+  layout();
+}
+async function regrid(){
+  const size=$("size").value,W=Math.max(16,Math.min(132,+$("W").value||132));
+  if(size===G.size&&W===G.cols)return;
+  if(cells.some(v=>v>=0)&&!confirm("マス目の大きさを変えると、はみ出した所は消えます(左上をそろえます)。変えますか？")){$("size").value=G.size;$("W").value=G.cols;return}
+  snap();await setGeometry(size,W);changed();
+}
+$("size").onchange=regrid;$("W").onchange=regrid;
+
+// ---------------------------------------------------------------- 書き出し・件数
+let countTimer=null,lastExport=null;
+function scheduleCount(){clearTimeout(countTimer);countTimer=setTimeout(count,350)}
+function usedColors(){return colors}
+async function exportNow(){
+  const rows=[];for(let y=0;y<G.rows;y++)rows.push(Array.from(cells.subarray(y*G.cols,(y+1)*G.cols)));
+  return api("/api/editor/export",{cells:rows,colors,size:G.size,W:G.cols,limit:+$("limit").value||1023,premium:$("prem").checked});
+}
+async function count(){
+  try{
+    const r=await exportNow();lastExport=r;
+    $("cnt").textContent=r.count;
+    $("cntNote").innerHTML=r.count>40?'<span class="bad">40件を超えています(同時に出せるのは40件まで。古いものから消えます)</span>':r.count?'<span class="ok">/ 40件</span>':"";
+    $("layers").innerHTML=r.layers.map(L=>`<div><i style="background:${colorHex(L.color)}"></i>${L.color}: ${L.count}件(${L.chars.join("・")}文字)</div>`).join("");
+    $("exMsg").textContent="";
+  }catch(e){$("exMsg").innerHTML=`<span class="bad">${e.message}</span>`}
+}
+const jsonTime=t=>{const cs=Math.round(Math.max(0,t)*100);return `${String(Math.floor(cs/6000)).padStart(2,"0")}:${String(Math.floor(cs/100)%60).padStart(2,"0")}.${String(cs%100).padStart(2,"0")}`};
+async function buildJSON(){
+  const r=await exportNow();
+  if(!r.count)throw new Error("何も描かれていません");
+  const t=jsonTime(+$("t0").value||0),d=Math.max(.5,+$("dur").value||5);
+  return {n:r.count,text:JSON.stringify(r.comments.map(c=>({time:t,command:`${c.command} @${d}`,comment:c.comment})),null,1)};
+}
+$("save").onclick=async()=>{try{const j=await buildJSON();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j.text],{type:"application/json"}));a.download="ca_editor.json";a.click();
+  $("exMsg").innerHTML=`<span class="ok">${j.n}件を保存しました</span>`}catch(e){$("exMsg").innerHTML=`<span class="bad">${e.message}</span>`}};
+$("copy").onclick=async()=>{try{const j=await buildJSON();await navigator.clipboard.writeText(j.text);
+  $("exMsg").innerHTML=`<span class="ok">${j.n}件をコピーしました</span>`}catch(e){$("exMsg").innerHTML=`<span class="bad">${e.message}</span>`}};
+$("limit").onchange=scheduleCount;
+
+// ---------------------------------------------------------------- 読み込み
+function loadGrid(d){
+  snap();
+  G={cols:d.cols,rows:d.rows,cell_w:G.cell_w,cell_h:G.cell_h,size:d.size};
+  const map=d.colors.map(c=>c==="black"?-1:colorIndex(c));
+  if(d.colors.some(isPremColor))$("prem").checked=true;
+  return setGeometry(d.size,d.cols,false).then(()=>{
+    for(let y=0;y<Math.min(d.rows,G.rows);y++)for(let x=0;x<Math.min(d.cols,G.cols);x++){const v=d.cells[y][x];if(v>=0)cells[y*G.cols+x]=map[v]}
+    drawPalette();changed()});
+}
+$("pickImg").onclick=()=>$("imgFile").click();
+$("imgFile").onchange=async()=>{const f=$("imgFile").files[0];if(!f)return;$("imgFile").value="";
+  $("ioMsg").textContent="下書きを作っています…";
+  try{const head=JSON.stringify({size:$("size").value,W:+$("W").value||132,ncolors:+$("nc").value||6,bgMode:$("bgMode").value,premium:$("prem").checked});
+    const d=await api("/api/editor/image",new Blob([head+"\n",f]));await loadGrid(d);
+    $("ioMsg").innerHTML=`<span class="ok">${f.name} から下書きを作りました(${d.colors.length}色)</span>`}
+  catch(e){$("ioMsg").innerHTML=`<span class="bad">${e.message}</span>`}};
+$("pickJson").onclick=()=>$("jsonFile").click();
+$("jsonFile").onchange=async()=>{const f=$("jsonFile").files[0];if(!f)return;$("jsonFile").value="";
+  try{const items=JSON.parse(await f.text());const d=await api("/api/editor/parse",{items});await loadGrid(d);
+    const t=(items.find(x=>x.time)||{}).time;if(t){const p=t.split(":");$("t0").value=(+p[0]*60+ +p[1]).toFixed(2)}
+    const m=(items.find(x=>/@[\d.]+/.test(x.command||""))||{command:""}).command.match(/@([\d.]+)/);if(m)$("dur").value=m[1];
+    $("ioMsg").innerHTML=`<span class="ok">${f.name} を開きました(${d.cols}列 × ${d.rows}行・${d.colors.length}色)</span>`}
+  catch(e){$("ioMsg").innerHTML=`<span class="bad">${e.message}</span>`}};
+$("pickRef").onclick=()=>$("refFile").click();
+$("refFile").onchange=()=>{const f=$("refFile").files[0];if(!f)return;$("refFile").value="";
+  const img=new Image();img.onload=()=>{
+    // マス目の画面(横 cols*cell_w・縦 rows*cell_h)に、縦横比を保って真ん中に置く
+    const PW=G.cols*G.cell_w,PH=G.rows*G.cell_h,k=Math.min(PW/img.width,PH/img.height);
+    const w=img.width*k/G.cell_w,h=img.height*k/G.cell_h;
+    ref={img,w,h,x:(G.cols-w)/2,y:(G.rows-h)/2};$("refRow").hidden=false;draw()};
+  img.src=URL.createObjectURL(f)};
+$("refA").oninput=()=>draw();
+$("refOff").onclick=()=>{ref=null;$("refRow").hidden=true;draw()};
+
+// ---------------------------------------------------------------- 自動保存
+function changed(){draw();scheduleCount();autosave()}
+let saveTimer=null;
+function autosave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
+  try{localStorage.setItem("caEditor",JSON.stringify({G,colors,cur,prem:$("prem").checked,cells:Array.from(cells),t0:$("t0").value,dur:$("dur").value,limit:$("limit").value}));
+    $("saved").textContent="自動保存しました "+new Date().toLocaleTimeString()}catch(e){}},600)}
+async function restore(){
+  try{const s=JSON.parse(localStorage.getItem("caEditor")||"null");
+    if(s&&s.cells&&s.G){$("prem").checked=!!s.prem;colors=s.colors;cur=Math.min(s.cur||0,colors.length-1);
+      $("t0").value=s.t0??0;$("dur").value=s.dur??5;$("limit").value=s.limit??1023;
+      await setGeometry(s.G.size,s.G.cols,false);
+      if(s.cells.length===cells.length)cells=Int16Array.from(s.cells);
+      drawPalette();draw();scheduleCount();$("saved").textContent="前回の絵を開きました";return}}catch(e){}
+  await setGeometry("medium",132,false);drawPalette();scheduleCount();
+}
+restore();
+</script>
+</body>
+</html>
